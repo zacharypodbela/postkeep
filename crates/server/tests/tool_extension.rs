@@ -480,25 +480,25 @@ async fn instructions(app: &Router) -> String {
 async fn the_extension_lists_its_tools_to_the_callers_it_picks() {
     let h = harness().await;
     let plain = listed(&h.plain, "workspace-key").await;
-    assert_eq!(plain.len(), 17);
+    assert_eq!(plain.len(), 16);
     let extended = listed(&h.extended, "workspace-key").await;
-    assert_eq!(extended.len(), 19, "list_folders stays the server's");
-    assert_eq!(&extended[..17], &plain[..]);
-    assert_eq!(extended[17]["name"], "get_account");
+    assert_eq!(extended.len(), 18, "list_folders stays the server's");
+    assert_eq!(&extended[..16], &plain[..]);
+    assert_eq!(extended[16]["name"], "get_account");
     assert_eq!(
-        extended[17]["inputSchema"]["properties"]["mailbox"],
+        extended[16]["inputSchema"]["properties"]["mailbox"],
         json!({
             "description": "Mailbox to use: its id or email address. Omit it to use the default mailbox.",
             "type": "string"
         })
     );
-    assert_eq!(extended[17]["annotations"]["readOnlyHint"], true);
-    assert_eq!(extended[18]["name"], "disconnect_mailbox");
+    assert_eq!(extended[16]["annotations"]["readOnlyHint"], true);
+    assert_eq!(extended[17]["name"], "disconnect_mailbox");
     assert_eq!(
-        extended[18]["inputSchema"]["properties"]["mailbox"],
+        extended[17]["inputSchema"]["properties"]["mailbox"],
         json!({ "type": "string", "description": "The mailbox to disconnect." })
     );
-    assert_eq!(extended[18]["inputSchema"]["required"], json!(["mailbox"]));
+    assert_eq!(extended[17]["inputSchema"]["required"], json!(["mailbox"]));
     assert_eq!(listed(&h.extended, "other-key").await, plain);
 
     assert_eq!(cache_scope(&h.plain).await, "public");

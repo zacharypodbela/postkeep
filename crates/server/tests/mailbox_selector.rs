@@ -320,8 +320,8 @@ async fn every_schema_takes_mailbox_only_when_the_resolver_selects() {
     let h = harness().await;
     let selecting = listed_tools(&h.selecting).await;
     let plain = listed_tools(&h.plain).await;
-    assert_eq!(selecting.len(), 17);
-    assert_eq!(plain.len(), 17);
+    assert_eq!(selecting.len(), 16);
+    assert_eq!(plain.len(), 16);
     for (selecting, plain) in selecting.iter().zip(&plain) {
         let name = selecting["name"].as_str().unwrap();
         assert_eq!(name, plain["name"]);

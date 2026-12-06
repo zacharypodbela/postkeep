@@ -652,18 +652,13 @@ async fn outlook_accounts_work_through_graph() {
     );
     drop(listing);
 
-    for (name, id, calls) in [
-        ("archive", "archive-id", 12),
-        ("deleteditems", "trash-id", 5),
-    ] {
-        Mock::given(method("GET"))
-            .and(path(format!("/graph/v1.0/me/mailFolders/{name}")))
-            .and(query_param("$select", "id"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": id })))
-            .expect(calls)
-            .mount(server)
-            .await;
-    }
+    Mock::given(method("GET"))
+        .and(path("/graph/v1.0/me/mailFolders/archive"))
+        .and(query_param("$select", "id"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "archive-id" })))
+        .expect(12)
+        .mount(server)
+        .await;
 
     // Keyword hits cannot be server-filtered: exclude new mail locally, and refuse flags at the raw window.
     for (name, unread, after_cutoff, full_window, linked, tool, expected) in [
@@ -776,10 +771,7 @@ async fn outlook_accounts_work_through_graph() {
             .expect(1)
             .mount_as_scoped(server)
             .await;
-        if matches!(
-            name,
-            "cutoff" | "move-window" | "terminal-move"
-        ) {
+        if matches!(name, "cutoff" | "move-window" | "terminal-move") {
             let changed = if name == "cutoff" { 1 } else { MOST_IDS };
             for start in (0..changed).step_by(20) {
                 let end = (start + 20).min(changed);
@@ -2511,7 +2503,7 @@ async fn gmail_accounts_work_through_the_gmail_api() {
     assert_eq!(fetched["reply_to"], json!([]));
     assert!(fetched.get("from_unclear").is_none());
 
-    for (id, calls) in [("18c1", 3), ("many1", 6), ("many2", 6)] {
+    for (id, calls) in [("18c1", 2), ("many1", 4), ("many2", 4)] {
         gmail_labels(id)
             .respond_with(gmail_label_state(id, &["INBOX", "UNREAD"]))
             .expect(calls)

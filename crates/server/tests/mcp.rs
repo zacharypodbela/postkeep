@@ -621,14 +621,20 @@ async fn mcp_endpoint_lists_tools_and_reports_mail_errors() {
         "this fork does not offer delete_message"
     );
     let missing = harness
-        .call(&token, "delete_message", json!({ "id": "imap.1" }))
+        .rpc_raw(
+            Some(&token),
+            HOST,
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": { "name": "delete_message", "arguments": { "id": "imap.1" } },
+            }),
+        )
         .await;
-    assert_eq!(missing["isError"], true, "{missing}");
-    assert!(
-        missing.to_string().to_lowercase().contains("not found")
-            || missing.to_string().contains("invalid"),
-        "{missing}"
-    );
+    assert_eq!(missing.status, StatusCode::OK, "{}", missing.body);
+    let body = missing.json();
+    assert_eq!(body["error"]["message"], "tool not found", "{body}");
 
     // Mail errors come back as tool errors the model can read.
     let result = harness.call(&token, "list_folders", json!({})).await;

@@ -482,7 +482,7 @@
     },
     "home.tools.title": {
       "n": "H69",
-      "text": "Seventeen tools, for your mail"
+      "text": "Sixteen tools, for your mail"
     },
     "home.tools.lead": {
       "n": "H70",
@@ -568,92 +568,83 @@
       "text": "Moves a message to another folder."
     },
     "home.tools[7].name": {
-      "n": "H89",
-      "kind": "code",
-      "text": "delete_message"
-    },
-    "home.tools[7].desc": {
-      "n": "H90",
-      "text": "Moves a message to the trash, or deletes it for good when you ask."
-    },
-    "home.tools[8].name": {
       "n": "H91",
       "kind": "code",
       "text": "create_folder"
     },
-    "home.tools[8].desc": {
+    "home.tools[7].desc": {
       "n": "H92",
       "text": "Creates a new folder."
     },
-    "home.tools[9].name": {
+    "home.tools[8].name": {
       "n": "H93",
       "kind": "code",
       "text": "get_webhook_status"
     },
-    "home.tools[9].desc": {
+    "home.tools[8].desc": {
       "n": "H94",
       "text": "Shows whether this mailbox’s new-mail webhook is active, paused, off, not set up, unreadable, waiting for a new password, or rules_unreadable (its filter rules can’t be read or compiled), with its outbox limits and filter rule counts."
     },
-    "home.tools[10].name": {
+    "home.tools[9].name": {
       "n": "H95",
       "kind": "code",
       "text": "set_webhook_enabled"
     },
-    "home.tools[10].desc": {
+    "home.tools[9].desc": {
       "n": "H96",
       "text": "Turns this mailbox’s new-mail webhook on or off."
     },
-    "home.tools[11].name": {
+    "home.tools[10].name": {
       "n": "H97",
       "kind": "code",
       "text": "set_webhook_outbox_limits"
     },
-    "home.tools[11].desc": {
+    "home.tools[10].desc": {
       "n": "H98",
       "text": "Sets how long new-mail events are kept, and how many."
     },
-    "home.tools[12].name": {
+    "home.tools[11].name": {
       "n": "H130",
       "kind": "code",
       "text": "download_attachment"
     },
-    "home.tools[12].desc": {
+    "home.tools[11].desc": {
       "n": "H131",
       "text": "Downloads one attachment of a message: images as images, text as text, other files as base64, or any file as base64 with base64: true, up to 3 MiB. It stays unread."
     },
-    "home.tools[13].name": {
+    "home.tools[12].name": {
       "n": "H132",
       "kind": "code",
       "text": "list_webhook_filters"
     },
-    "home.tools[13].desc": {
+    "home.tools[12].desc": {
       "n": "H133",
       "text": "Lists this mailbox’s webhook filter rules, oldest first, a page at a time."
     },
-    "home.tools[14].name": {
+    "home.tools[13].name": {
       "n": "H134",
       "kind": "code",
       "text": "add_webhook_filter"
     },
-    "home.tools[14].desc": {
+    "home.tools[13].desc": {
       "n": "H135",
       "text": "Adds a rule that chooses which new mail sends an event."
     },
-    "home.tools[15].name": {
+    "home.tools[14].name": {
       "n": "H136",
       "kind": "code",
       "text": "remove_webhook_filter"
     },
-    "home.tools[15].desc": {
+    "home.tools[14].desc": {
       "n": "H137",
       "text": "Removes one filter rule, or all of them."
     },
-    "home.tools[16].name": {
+    "home.tools[15].name": {
       "n": "H205",
       "kind": "code",
       "text": "create_draft"
     },
-    "home.tools[16].desc": {
+    "home.tools[15].desc": {
       "n": "H206",
       "text": "Saves a new draft or threaded reply, with any attachments, to the Drafts folder without sending it. Not available for Outlook or for Gmail with Sign in with Google."
     },
