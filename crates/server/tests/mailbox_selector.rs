@@ -1,5 +1,5 @@
 //! The mailbox selector: with a principal resolver whose callers hold
-//! several mailboxes, each of the 17 tools takes a `mailbox` argument,
+//! several mailboxes, each of the 16 tools takes a `mailbox` argument,
 //! acts on the mailbox it names, and refuses any other mailbox with the
 //! same unknown-mailbox error. Runs in process on SQLite, without network
 //! access: the two mailboxes fail in different, recognisable ways before
@@ -271,7 +271,6 @@ fn tools() -> Vec<(&'static str, Value)> {
             "move_message",
             json!({ "id": "m1", "destination": "Archive" }),
         ),
-        ("delete_message", json!({ "id": "m1" })),
         ("create_folder", json!({ "name": "Projects" })),
         ("get_webhook_status", json!({})),
         ("set_webhook_enabled", json!({ "enabled": false })),
@@ -285,7 +284,7 @@ fn tools() -> Vec<(&'static str, Value)> {
     ]
 }
 
-const MAIL_TOOLS: usize = 11;
+const MAIL_TOOLS: usize = 10;
 
 fn with_mailbox(arguments: &Value, mailbox: Value) -> Value {
     let mut arguments = arguments.clone();

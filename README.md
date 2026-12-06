@@ -105,7 +105,6 @@ doesn't ask.
 | `create_draft` | Saves a new draft or threaded reply, with any attachments, to the Drafts folder without sending it. Not available for Outlook or for Gmail with Sign in with Google. |
 | `update_flags` | Marks a message read or unread, flagged or unflagged. |
 | `move_message` | Moves a message to another folder. |
-| `delete_message` | Moves a message to the trash, or deletes it for good when you ask. |
 | `create_folder` | Creates a new folder. |
 | `get_webhook_status` | Shows whether this mailbox's new-mail webhook is active, paused, off, not set up, unreadable, waiting for a new password, or `rules_unreadable` (its filter rules can't be read or compiled), with its outbox limits and filter rule counts. |
 | `set_webhook_enabled` | Turns this mailbox's new-mail webhook on or off. |

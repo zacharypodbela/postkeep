@@ -208,9 +208,17 @@ impl ToolExtension for AccountTools {
         let kind = if call.read_only { "read" } else { "write" };
         self.record(kind, call.name, call.mailbox, call.arguments);
         let verdict = match call.name {
-            "delete_message" => Err(Refusal::new(
-                "deleting mail is turned off for this workspace",
-            )),
+            "create_folder"
+                if call
+                    .arguments
+                    .and_then(|arguments| arguments.get("name"))
+                    .and_then(Value::as_str)
+                    == Some("turned-off") =>
+            {
+                Err(Refusal::new(
+                    "creating folders is turned off for this workspace",
+                ))
+            }
             "disconnect_mailbox" if call.mailbox.is_none() => {
                 Err(Refusal::new("name the mailbox to disconnect"))
             }
@@ -556,7 +564,7 @@ async fn extension_tools_get_the_mailbox_the_call_names() {
     assert_eq!(h.tools.take(), ["read list_folders - []"]);
 }
 
-/// Every server tool but `delete_message`, with arguments, and whether it
+/// Every server tool, with arguments, and whether it
 /// only reads.
 fn server_tools() -> Vec<(&'static str, Value, bool)> {
     vec![
@@ -631,13 +639,24 @@ async fn the_check_runs_before_every_server_tool() {
     }
 
     assert_eq!(
-        call(&h.extended, key, "delete_message", json!({ "id": "m1" })).await,
-        Err("deleting mail is turned off for this workspace".to_owned())
+        call(
+            &h.extended,
+            key,
+            "create_folder",
+            json!({ "name": "turned-off" })
+        )
+        .await,
+        Err("creating folders is turned off for this workspace".to_owned())
     );
-    assert_eq!(h.tools.take(), ["write delete_message - [id]"]);
-    let error = call(&h.plain, key, "delete_message", json!({ "id": "m1" }))
-        .await
-        .unwrap_err();
+    assert_eq!(h.tools.take(), ["write create_folder - [name]"]);
+    let error = call(
+        &h.plain,
+        key,
+        "create_folder",
+        json!({ "name": "turned-off" }),
+    )
+    .await
+    .unwrap_err();
     assert!(error.starts_with(OPENED), "{error}");
 
     let arguments = json!({ "mailbox": "c@example.com" });
@@ -666,8 +685,7 @@ async fn the_usage_hook_runs_before_every_tool_call() {
     let b = &h.b.0;
     assert_eq!(listed(&h.limited, key).await, listed(&h.plain, key).await);
     assert_eq!(cache_scope(&h.limited).await, "public");
-    let delete = ("delete_message", json!({ "id": "m1" }), false);
-    for (tool, arguments, _) in server_tools().into_iter().chain([delete]) {
+    for (tool, arguments, _) in server_tools() {
         let mut keys: Vec<String> = arguments.as_object().unwrap().keys().cloned().collect();
         keys.sort_unstable();
         let mut named = arguments;
@@ -1009,10 +1027,16 @@ async fn the_extension_checks_a_call_before_the_usage_hook() {
     );
     assert_eq!(h.usage.ends(), ["get_account Done"]);
     assert_eq!(
-        call(&h.both, key, "delete_message", json!({ "id": "m1" })).await,
-        Err("deleting mail is turned off for this workspace".to_owned())
+        call(
+            &h.both,
+            key,
+            "create_folder",
+            json!({ "name": "turned-off" })
+        )
+        .await,
+        Err("creating folders is turned off for this workspace".to_owned())
     );
-    assert_eq!(h.tools.take(), ["write delete_message - [id]"]);
+    assert_eq!(h.tools.take(), ["write create_folder - [name]"]);
     assert_eq!(h.usage.ends(), Vec::<String>::new(), "the check refused it");
 
     let message = json!({

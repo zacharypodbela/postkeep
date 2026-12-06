@@ -115,7 +115,7 @@ macro_rules! most_ids {
     };
 }
 most_ids!(1000);
-macro_rules! search_selection_doc { () => { "Only when more match than this page: every match of this search, not only this page, to pass as selection to update_flags, move_message or delete_message." }; }
+macro_rules! search_selection_doc { () => { "Only when more match than this page: every match of this search, not only this page, to pass as selection to update_flags or move_message." }; }
 
 mod attachments;
 mod extension;
@@ -242,7 +242,7 @@ const INSTRUCTIONS: &str = "Tools for the user's email account. Messages are ide
 opaque id; get ids from search_messages and pass them unchanged. Folder names come from \
 list_folders and differ between providers (iCloud, for example, uses \"Sent Messages\", Outlook \
 \"Sent Items\", and Gmail shows its labels as folders). Reading a message does not mark it as read. Confirm with the user before \
-sending, replying or permanently deleting. get_webhook_status, set_webhook_enabled and \
+sending or replying. get_webhook_status, set_webhook_enabled and \
 set_webhook_outbox_limits report and turn the webhook on or off and set how long events are \
 kept; they cannot change the endpoint URL or its secrets. Lowering an outbox limit deletes the \
 oldest kept events, including ones that were not delivered. If the status is unreadable, the user \
@@ -369,6 +369,8 @@ impl MailTools {
         select_mailboxes: bool,
     ) -> Self {
         let mut router = Self::tool_router();
+        // This fork does not offer delete_message (trash or permanent).
+        router.map.remove("delete_message");
         let mut instructions = INSTRUCTIONS.to_owned();
         if select_mailboxes {
             selector::advertise(&mut router);

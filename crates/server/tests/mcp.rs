@@ -542,7 +542,6 @@ async fn mcp_endpoint_lists_tools_and_reports_mail_errors() {
             "add_webhook_filter",
             "create_draft",
             "create_folder",
-            "delete_message",
             "download_attachment",
             "get_message",
             "get_webhook_status",
@@ -613,13 +612,23 @@ async fn mcp_endpoint_lists_tools_and_reports_mail_errors() {
         }
         assert_ne!(tool["description"].as_str().unwrap(), "");
     }
-    let delete = tools["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|tool| tool["name"] == "delete_message")
-        .unwrap();
-    assert_eq!(delete["annotations"]["destructiveHint"], true);
+    assert!(
+        tools["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|tool| tool["name"] != "delete_message"),
+        "this fork does not offer delete_message"
+    );
+    let missing = harness
+        .call(&token, "delete_message", json!({ "id": "imap.1" }))
+        .await;
+    assert_eq!(missing["isError"], true, "{missing}");
+    assert!(
+        missing.to_string().to_lowercase().contains("not found")
+            || missing.to_string().contains("invalid"),
+        "{missing}"
+    );
 
     // Mail errors come back as tool errors the model can read.
     let result = harness.call(&token, "list_folders", json!({})).await;
@@ -674,7 +683,7 @@ async fn tools_refuse_arguments_they_do_not_take() {
     let token = harness
         .sign_in("me@icloud.com", "abcd-efgh-ijkl-mnop")
         .await;
-    // Arguments each tool takes, for all seventeen.
+    // Arguments each tool takes, for all sixteen.
     let calls = json!({
         "list_folders": {},
         "search_messages": { "text": "budget" },
@@ -685,7 +694,6 @@ async fn tools_refuse_arguments_they_do_not_take() {
         "create_draft": { "to": ["someone@example.com"], "subject": "s", "body": "b" },
         "update_flags": { "id": "imap.1", "read": true },
         "move_message": { "id": "imap.1", "destination": "Archive" },
-        "delete_message": { "id": "imap.1" },
         "create_folder": { "name": "Receipts" },
         "get_webhook_status": {},
         "set_webhook_enabled": { "enabled": true },
@@ -695,7 +703,7 @@ async fn tools_refuse_arguments_they_do_not_take() {
         "remove_webhook_filter": { "all": true },
     });
     let calls = calls.as_object().unwrap();
-    assert_eq!(calls.len(), 17);
+    assert_eq!(calls.len(), 16);
     for (tool, arguments) in calls {
         let mut arguments = arguments.clone();
         arguments["importance"] = json!("high");
@@ -1408,7 +1416,6 @@ async fn greenmail_end_to_end() {
     for (tool, mut args) in [
         ("update_flags", json!({ "read": true })),
         ("move_message", json!({ "destination": "Bulk Archive" })),
-        ("delete_message", json!({})),
     ] {
         args["ids"] = json!([ids[0], ids[1], ids[2], stale, old, "bad-id", missing_id]);
         args["dry_run"] = json!(true);
@@ -1578,32 +1585,6 @@ async fn greenmail_end_to_end() {
         .await;
     let mut new_ids = new_ids;
     new_ids[0] = restored["new_ids"][back_id].as_str().unwrap().to_owned();
-    let trashed = harness
-        .call_ok(
-            &token,
-            "delete_message",
-            json!({ "ids": new_ids, "list_all": true }),
-        )
-        .await;
-    assert_eq!(trashed["result"], "3 messages: 3 moved to the trash");
-    let trash_ids: Vec<_> = trashed["new_ids"]
-        .as_object()
-        .unwrap()
-        .values()
-        .map(|id| id.as_str().unwrap().to_owned())
-        .collect();
-    assert_eq!(trash_ids.len(), 3);
-    let already = harness
-        .call_ok(&token, "delete_message", json!({ "ids": trash_ids }))
-        .await;
-    assert!(
-        already["result"]
-            .as_str()
-            .unwrap()
-            .contains("already in Trash; use permanent deletion"),
-        "{already}"
-    );
-
     // A search selection never takes a message appended after its UID cutoff.
     let selection_subject = format!("{subject} selection");
     for _ in 0..3 {
@@ -1685,11 +1666,6 @@ async fn greenmail_end_to_end() {
             "move_message",
             json!({ "id": originals["messages"][0]["id"], "selection": selection, "destination": "Bulk Archive" }),
             "give one of id, ids or selection",
-        ),
-        (
-            "delete_message",
-            json!({ "selection": selection, "permanent": true }),
-            "a permanent delete takes one id a call, after the person has confirmed it",
         ),
     ] {
         let refused = harness.call(&token, tool, arguments).await;
@@ -1806,17 +1782,6 @@ async fn greenmail_end_to_end() {
     assert_eq!(moved["total"], 1);
     let moved_id = moved["messages"][0]["id"].as_str().unwrap().to_owned();
     assert_ne!(moved_id, id);
-    harness
-        .call_ok(
-            &token,
-            "delete_message",
-            json!({ "id": moved_id, "permanent": true }),
-        )
-        .await;
-    let empty = harness
-        .call_ok(&token, "search_messages", json!({ "folder": folder }))
-        .await;
-    assert_eq!(empty["total"], 0);
 
     let missing = harness
         .call(
@@ -1914,54 +1879,9 @@ async fn greenmail_sent_copy_follows_the_server_and_the_caller() {
     }
 }
 
-/// Where a permanent delete would only remove a label, the tool refuses it
-/// and says why, the message stays, and a delete to the trash still works.
-#[tokio::test]
-#[ignore = "requires GreenMail"]
-async fn greenmail_permanent_delete_is_refused_where_it_only_removes_a_label() {
-    let mut mail = greenmail_config();
-    mail.permanent_delete = false;
-    let harness = harness(mail, MailVerifier).await;
-    let subject = format!("label {}", uuid::Uuid::new_v4().simple());
-    let user = new_mailbox(&subject).await;
-    let token = harness.sign_in(&user, &user).await;
-    let trash = "Deleted Messages";
-    let folder = json!({ "name": trash });
-    harness.call_ok(&token, "create_folder", folder).await;
-    let found = wait_for_messages(&harness, &token, "INBOX", &subject, 1).await;
-    let id = found["messages"][0]["id"].clone();
-
-    let args = json!({ "id": id, "permanent": true });
-    let refused = harness.call(&token, "delete_message", args).await;
-    assert_eq!(refused["isError"], true, "{refused}");
-    let text = refused.to_string();
-    assert!(text.contains("keep the message in All Mail"), "{text}");
-    assert!(text.contains("Delete without `permanent`"), "{text}");
-    wait_for_messages(&harness, &token, "INBOX", &subject, 1).await;
-    // Targets without UIDVALIDITY get the same answer here: being sent to
-    // search again would not help.
-    let uid = u32::try_from(found["messages"][0]["uid"].as_u64().unwrap()).unwrap();
-    for target in [
-        json!({ "folder": "INBOX", "uid": uid, "permanent": true }),
-        json!({ "id": imap_id("INBOX", uid, None), "permanent": true }),
-    ] {
-        let refused = harness.call(&token, "delete_message", target).await;
-        assert_eq!(refused["isError"], true, "{refused}");
-        let text = refused.to_string();
-        assert!(text.contains("keep the message in All Mail"), "{text}");
-        assert!(!text.contains("call search_messages again"), "{text}");
-        wait_for_messages(&harness, &token, "INBOX", &subject, 1).await;
-    }
-
-    let args = json!({ "id": id });
-    harness.call_ok(&token, "delete_message", args).await;
-    wait_for_messages(&harness, &token, "INBOX", &subject, 0).await;
-    wait_for_messages(&harness, &token, trash, &subject, 1).await;
-}
-
 /// After the server renumbers a folder, every tool that acts on a message
 /// refuses an id made before, and changes nothing. Ids without UIDVALIDITY
-/// still work unchecked, except for a permanent delete.
+/// still work unchecked.
 #[tokio::test]
 #[ignore = "requires GreenMail"]
 async fn greenmail_stale_ids_are_refused() {
@@ -2025,8 +1945,6 @@ async fn greenmail_stale_ids_are_refused() {
             "move_message",
             json!({ "id": stale, "destination": "Elsewhere" }),
         ),
-        ("delete_message", json!({ "id": stale })),
-        ("delete_message", json!({ "id": stale, "permanent": true })),
         (
             "reply_to_message",
             json!({ "id": stale, "body": "This must not be sent." }),
@@ -2050,22 +1968,12 @@ async fn greenmail_stale_ids_are_refused() {
         imap_id("INBOX", uid, Some(current)).as_str(),
         "the answer carries a current id"
     );
-    for target in [
-        json!({ "id": old, "permanent": true }),
-        json!({ "folder": "INBOX", "uid": uid, "permanent": true }),
-    ] {
-        let refused = harness.call(&token, "delete_message", target).await;
-        assert_eq!(refused["isError"], true, "{refused}");
-        let text = refused.to_string();
-        assert!(text.contains("call search_messages again"), "{text}");
-    }
     wait_for_messages(&harness, &token, "INBOX", &subject, 1).await;
 
     // Changing an unchecked opaque id is refused, but legacy selectors still work.
     for (tool, mut args) in [
         ("update_flags", json!({ "read": true })),
         ("move_message", json!({ "destination": "Elsewhere" })),
-        ("delete_message", json!({})),
     ] {
         args["id"] = json!(old);
         let refused = harness.call(&token, tool, args).await;
@@ -2084,20 +1992,6 @@ async fn greenmail_stale_ids_are_refused() {
         flagged["result"],
         format!("message {current_id} marked as read"),
         "{flagged}"
-    );
-    let trashed = harness
-        .call_ok(
-            &token,
-            "delete_message",
-            json!({ "folder": "INBOX", "uid": uid }),
-        )
-        .await;
-    let in_trash = wait_for_messages(&harness, &token, "Deleted Messages", &subject, 1).await;
-    let trash_id = in_trash["messages"][0]["id"].as_str().unwrap();
-    assert_eq!(
-        trashed["result"],
-        format!("moved message {current_id} to the trash; its new id is {trash_id}"),
-        "{trashed}"
     );
 }
 

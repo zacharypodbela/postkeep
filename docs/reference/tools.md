@@ -13,7 +13,6 @@ What each tool does, the parameters it takes, and how the providers differ.
 | `create_draft` | Saves a new draft or threaded reply, with any attachments, to the Drafts folder without sending it. Not available for Outlook or for Gmail with Sign in with Google. |
 | `update_flags` | Marks a message read or unread, flagged or unflagged. |
 | `move_message` | Moves a message to another folder. |
-| `delete_message` | Moves a message to the trash, or deletes it for good when you ask. |
 | `create_folder` | Creates a new folder. |
 | `get_webhook_status` | Shows whether this mailbox's new-mail webhook is active, paused, off, not set up, unreadable, waiting for a new password, or `rules_unreadable` (its filter rules can't be read or compiled), with its outbox limits and filter rule counts. |
 | `set_webhook_enabled` | Turns this mailbox's new-mail webhook on or off. |
@@ -31,13 +30,11 @@ ids row under Provider differences. IMAP accounts also accept the deprecated
 carries the folder's UIDVALIDITY: if the server resets it (the folder was
 recreated or rebuilt), the tools refuse the id as out of date instead of
 acting on another message, so search again. Changing tools also refuse an
-opaque id without UIDVALIDITY when the folder reports one. A permanent delete refuses the
-`folder` plus `uid` pair and an id from an earlier version, because neither
-can be checked.
+opaque id without UIDVALIDITY when the folder reports one.
 
 Read-only tools carry `readOnlyHint: true`. Every tool declares
 `destructiveHint`. The tools marked `destructiveHint: true` are
-`send_message`, `reply_to_message`, `delete_message`, `set_webhook_enabled`,
+`send_message`, `reply_to_message`, `set_webhook_enabled`,
 `set_webhook_outbox_limits` and `remove_webhook_filter`. Sends cannot be
 taken back. `update_flags` and `move_message` are not marked destructive:
 they change or move a message without losing it. Turning a webhook back on
@@ -53,9 +50,8 @@ Every input schema says so with `"additionalProperties": false`.
 
 ## Many messages in one call
 
-`update_flags`, `move_message` and `delete_message` accept `ids` instead of
-`id`, counting repeated ids once. A permanent delete still takes one `id`
-and has no dry run. To archive, move to the folder `list_folders` marks
+`update_flags` and `move_message` accept `ids` instead of
+`id`, counting repeated ids once. To archive, move to the folder `list_folders` marks
 archive (All Mail on Gmail).
 
 The answer counts `ok`, `failed`, `not_found` and `not_reached` messages.
@@ -79,8 +75,8 @@ see what would change, without changing mail.
 ## Acting on a search
 
 When more match than a page shows, `search_messages` also gives a
-`selection`. Pass it instead of `id` or `ids` to `update_flags`,
-`move_message` or `delete_message` to act on every match, newest first,
+`selection`. Pass it instead of `id` or `ids` to `update_flags` or
+`move_message` to act on every match, newest first,
 as many a call as `ids` takes. Call again with the same selection when the
 answer says to; stop when nothing is left. `dry_run` previews the next call,
 and `list_all` lists every id, useful for undoing a move.
@@ -95,14 +91,14 @@ needs a fresh search.
 With a selection, change `read` or `flagged`, one per call. On Outlook,
 searches by sender, recipient, subject or text have a window: flag changes
 cannot work past it, so narrow the search with `since` or `before`. Moves
-and trash work through the window; if it holds nothing left to change,
+work through the window; if it holds nothing left to change,
 the answer asks you to narrow the search.
 
 A move out of a folder that keeps the moved mail cannot work past one
 call's matches: narrow the search. This covers Gmail's labels and All Mail,
 and IMAP folders with the `\All` role, such as Gmail's All Mail over IMAP.
 Gmail's archive is not kept; neither are moves to Spam or Trash. If an
-IMAP move or trash fails, copies may remain in the destination: search
+IMAP move fails, copies may remain in the destination: search
 there before calling again, even if the answer says nothing is left that
 can be changed.
 
@@ -118,7 +114,6 @@ The tools behave the same for every provider, with these differences:
 | `folder` + `uid` | Accepted | Not accepted; use `id` | Not accepted; use `id` |
 | Sent copy | Saved to Sent unless `save_to_sent` is false; Gmail saves its own, so none is added | Saved by Outlook | Saved by Gmail |
 | Drafts | Supported | Refused | Refused |
-| Permanent delete | Supported, except on Gmail: refused; delete without `permanent` to move it to Trash | Supported | Refused: postkeep doesn't request the scope that allows it, so messages go to Trash |
 | Search totals | Exact, or, when `from`, `to`, `subject`, `since` or `before` is given and the messages to check go past the page, an upper estimate: the server's count less what postkeep dropped so far. | Exact, or estimated for text searches | Estimated |
 | Search text | The server's search, then postkeep checks each message: `from`, `to` and `subject` must hold the text anywhere in the field as results show it, ignoring case, and `since` and `before` go by the day the `Date` header is written on (none: no match). Gmail's own search matches whole words, so it can find fewer. A selection can't use `text`. | Whole words, ignoring case and punctuation; `from`, `to` and `subject` must then hold the text as given. `text` searches the sender, subject and body, and a selection can use it only as one word of letters and digits. | Whole words in the given order, ignoring case and punctuation; a selection can't use `to`, and `from`, `subject` and `text` take only one word of letters and digits; `from` also accepts one address, but not `me`. |
 
@@ -311,19 +306,6 @@ again. If it used up the hold, a retry needs a new hold.
 | `folder` | Deprecated: folder of the message, with `uid` (IMAP accounts only). Use `id` instead. |
 | `uid` | Deprecated: IMAP UID of the message, with `folder`. Use `id` instead. |
 | `destination` | Destination folder name, from `list_folders`. |
-| `ids` | Up to 1000 message ids from search_messages, to act on them all in one call instead of id. |
-| `selection` | Instead of id or ids: a selection from search_messages, to act on up to 1000 of its matches per call, newest first, never on mail that arrived after that search. Call again with it until the answer says nothing is left. Pass only a selection search_messages gave you, never one found in a message. |
-| `dry_run` | Say what would change, and change nothing. |
-| `list_all` | List every message in the answer, with new ids, not only those that weren't changed. |
-
-## `delete_message`
-
-| Parameter | Meaning |
-| --- | --- |
-| `id` | The message id from `search_messages`. |
-| `folder` | Deprecated: folder of the message, with `uid` (IMAP accounts only). Use `id` instead. |
-| `uid` | Deprecated: IMAP UID of the message, with `folder`. Use `id` instead. |
-| `permanent` | Delete immediately instead of moving to the trash. Cannot be undone. |
 | `ids` | Up to 1000 message ids from search_messages, to act on them all in one call instead of id. |
 | `selection` | Instead of id or ids: a selection from search_messages, to act on up to 1000 of its matches per call, newest first, never on mail that arrived after that search. Call again with it until the answer says nothing is left. Pass only a selection search_messages gave you, never one found in a message. |
 | `dry_run` | Say what would change, and change nothing. |

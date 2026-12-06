@@ -732,17 +732,6 @@ async fn outlook_accounts_work_through_graph() {
             ),
         ),
         (
-            "terminal-trash",
-            true,
-            false,
-            true,
-            false,
-            "delete_message",
-            format!(
-                "{MOST_IDS} messages: {MOST_IDS} moved to the trash; more match: call again with the same selection"
-            ),
-        ),
-        (
             "terminal-empty",
             false,
             false,
@@ -789,7 +778,7 @@ async fn outlook_accounts_work_through_graph() {
             .await;
         if matches!(
             name,
-            "cutoff" | "move-window" | "terminal-move" | "terminal-trash"
+            "cutoff" | "move-window" | "terminal-move"
         ) {
             let changed = if name == "cutoff" { 1 } else { MOST_IDS };
             for start in (0..changed).step_by(20) {
@@ -807,7 +796,7 @@ async fn outlook_accounts_work_through_graph() {
                             &if tool == "update_flags" {
                                 json!({ "isRead": true })
                             } else {
-                                json!({ "destinationId": if tool == "delete_message" { "deleteditems" } else { "archive" } })
+                                json!({ "destinationId": "archive" })
                             },
                         )
                     })
@@ -824,8 +813,6 @@ async fn outlook_accounts_work_through_graph() {
         }
         let arguments = if tool == "update_flags" {
             json!({ "selection": encoded, "read": true })
-        } else if tool == "delete_message" {
-            json!({ "selection": encoded })
         } else {
             json!({ "selection": encoded, "destination": "Archive" })
         };
@@ -1310,7 +1297,7 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             { "id": "0", "status": 200, "body": graph_state("AAMk-1", "inbox-id", false) }
         ] })),
         )
-        .expect(6)
+        .expect(4)
         .mount(server)
         .await;
     for (tool, args, method, body) in [
@@ -1325,12 +1312,6 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             json!({ "id": "graph.AAMk-1", "destination": "Inbox/Projects" }),
             "POST",
             json!({ "destinationId": "projects-id" }),
-        ),
-        (
-            "delete_message",
-            json!({ "id": "graph.AAMk-1" }),
-            "POST",
-            json!({ "destinationId": "trash-id" }),
         ),
     ] {
         graph_batch(
@@ -1362,10 +1343,10 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             { "id": "1", "status": 200, "body": graph_state("many-2", "inbox-id", true) }
         ] })),
         )
-        .expect(3)
+        .expect(2)
         .mount(server)
         .await;
-    // Many flags, moves and trashes use exactly the same inner requests.
+    // Many flags and moves use exactly the same inner requests.
     for (tool, args, method, body) in [
         (
             "update_flags",
@@ -1378,12 +1359,6 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             json!({ "destination": "Archive" }),
             "POST",
             json!({ "destinationId": "archive-id" }),
-        ),
-        (
-            "delete_message",
-            json!({}),
-            "POST",
-            json!({ "destinationId": "trash-id" }),
         ),
     ] {
         graph_batch(
@@ -1627,26 +1602,6 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             moved["new_ids"],
             json!({ "graph.new-move": "graph.AAMk-1-new" })
         );
-        let id = "AAMk-2";
-        graph_reads(server, &[(0, id, Some(graph_state(id, "inbox-id", false)))]).await;
-        graph_batch(
-            server,
-            vec![graph_change(
-                0,
-                id,
-                "POST",
-                &json!({ "destinationId": "trash-id" }),
-            )],
-            vec![json!({ "id": "0", "status": 201, "body": { "id": "AAMk-2-new" } })],
-        )
-        .await;
-        let trashed = harness
-            .call_ok(&token, "delete_message", json!({ "id": "graph.AAMk-2" }))
-            .await;
-        assert_eq!(
-            trashed["result"],
-            "moved message graph.AAMk-2 to the trash; its new id is graph.AAMk-2-new"
-        );
     }
     {
         graph_reads(
@@ -1776,20 +1731,6 @@ Content-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n\
             "sent, no answer: check before repeating"
         );
     }
-
-    Mock::given(method("POST"))
-        .and(path("/graph/v1.0/me/messages/AAMk-1/permanentDelete"))
-        .respond_with(ResponseTemplate::new(204))
-        .expect(1)
-        .mount(server)
-        .await;
-    harness
-        .call_ok(
-            &token,
-            "delete_message",
-            json!({ "id": "graph.AAMk-1", "permanent": true }),
-        )
-        .await;
 
     Mock::given(method("POST"))
         .and(path("/graph/v1.0/me/sendMail"))
@@ -2607,18 +2548,6 @@ async fn gmail_accounts_work_through_the_gmail_api() {
         )
         .await;
 
-    Mock::given(method("POST"))
-        .and(path("/gmail/gmail/v1/users/me/messages/18c1/modify"))
-        .and(body_json(
-            json!({ "addLabelIds": ["TRASH"], "removeLabelIds": ["INBOX", "SPAM"] }),
-        ))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "id": "18c1" })))
-        .expect(1)
-        .mount(server)
-        .await;
-    harness
-        .call_ok(&token, "delete_message", json!({ "id": "gmail.18c1" }))
-        .await;
     for (tool, mut args, add, remove) in [
         (
             "update_flags",
@@ -2631,12 +2560,6 @@ async fn gmail_accounts_work_through_the_gmail_api() {
             json!({ "destination": "Receipts" }),
             json!(["Label_7"]),
             json!(["INBOX", "SPAM", "TRASH"]),
-        ),
-        (
-            "delete_message",
-            json!({}),
-            json!(["TRASH"]),
-            json!(["INBOX", "SPAM"]),
         ),
     ] {
         Mock::given(method("POST"))
@@ -3192,15 +3115,6 @@ async fn gmail_accounts_work_through_the_gmail_api() {
         assert!(outcomes.iter().all(|out| out.status == Status::NotReached));
         assert_eq!(server.received_requests().await.unwrap().len(), before + 3);
     }
-
-    let err = harness
-        .call_err(
-            &token,
-            "delete_message",
-            json!({ "id": "gmail.18c1", "permanent": true }),
-        )
-        .await;
-    assert!(err.contains("cannot delete messages permanently"), "{err}");
 
     gmail_send()
         .and(RawContains(

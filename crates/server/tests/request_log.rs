@@ -87,7 +87,7 @@ impl PrincipalResolver for Keys {
 }
 
 /// Lists `get_account`, which takes 20 ms, and `broken_account`, which
-/// answers a JSON-RPC error; refuses `delete_message`.
+/// answers a JSON-RPC error; refuses `create_folder`.
 struct AccountTools;
 
 fn tool(name: &'static str) -> Tool {
@@ -116,8 +116,8 @@ impl ToolExtension for AccountTools {
     }
 
     fn check<'a>(&'a self, call: ToolCall<'a>) -> CheckFuture<'a> {
-        let verdict = if call.name == "delete_message" {
-            Err(Refusal::new("deleting mail is turned off"))
+        let verdict = if call.name == "create_folder" {
+            Err(Refusal::new("creating folders is turned off"))
         } else {
             Ok(())
         };
@@ -475,8 +475,11 @@ async fn every_line_of_a_request_carries_its_request_id() {
     assert_ne!(requests[0]["request_id"], requests[1]["request_id"]);
 
     // Both are written in rmcp's task for the call.
-    for name in ["delete_message", "no-such-tool"] {
-        let request = call("workspace-key", name, &json!({ "id": "m1" }));
+    for (name, arguments) in [
+        ("create_folder", json!({ "name": "Projects" })),
+        ("no-such-tool", json!({ "id": "m1" })),
+    ] {
+        let request = call("workspace-key", name, &arguments);
         assert_eq!(send(&h.app, request).await, StatusCode::OK);
     }
     let requests = log.requests();
@@ -518,8 +521,8 @@ async fn a_tool_call_logs_its_caller_tool_outcome_and_time_and_no_secret() {
         ("workspace-key", "send_message", mail, StatusCode::OK),
         (
             "workspace-key",
-            "delete_message",
-            json!({ "id": "m1" }),
+            "create_folder",
+            json!({ "name": "Projects" }),
             StatusCode::OK,
         ),
         (
@@ -553,7 +556,7 @@ async fn a_tool_call_logs_its_caller_tool_outcome_and_time_and_no_secret() {
     assert_line(&requests[0], &caller("get_account", "ok"));
     assert!(requests[0]["ms"].as_u64().unwrap() >= 20, "{}", requests[0]);
     assert_line(&requests[1], &caller("send_message", "tool_error"));
-    assert_line(&requests[2], &caller("delete_message", "tool_error"));
+    assert_line(&requests[2], &caller("create_folder", "tool_error"));
     assert_line(
         &requests[3],
         &json!({ "method": "POST", "route": "/mcp", "status": 401 }),
